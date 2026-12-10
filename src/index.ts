@@ -4,12 +4,14 @@ import helmet from "helmet";
 import morgan from "morgan";
 import swaggerUi from "swagger-ui-express";
 import dotenv from "dotenv";
+import cookieParser from 'cookie-parser';
 
 // Routes
 import authRoutes from "./routes/authRoutes";
 import projectRoutes from "./routes/projectRoutes";
 import dashboardRoutes from "./routes/dashboardRoutes";
 import { searchUsers } from "./controllers/projectController";
+import { getAllUsers } from "./controllers/userController";
 
 // Middleware
 import { authenticateToken } from "./middleware/auth";
@@ -27,6 +29,8 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 8000;
 
+app.use(cookieParser());
+
 // Middleware de sécurité
 app.use(helmet());
 
@@ -36,7 +40,7 @@ app.use(
     origin:
       process.env.NODE_ENV === "production"
         ? ["https://votre-domaine.com"]
-        : ["http://localhost:8000", "http://localhost:8001"],
+        : ["http://localhost:8000", "http://localhost:8001", "http://localhost:3000"],
     credentials: true,
   })
 );
@@ -64,8 +68,13 @@ app.use("/auth", authRoutes);
 app.use("/projects", projectRoutes);
 app.use("/dashboard", dashboardRoutes);
 
+
+// Route pour récupérer tous les utilisateurs
+app.get("/users", authenticateToken, getAllUsers);
+
 // Route pour la recherche d'utilisateurs
 app.get("/users/search", authenticateToken, searchUsers);
+
 
 // Route de santé
 app.get("/health", (req, res) => {

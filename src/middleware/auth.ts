@@ -6,7 +6,7 @@ import prisma from "../lib/prisma";
 
 /**
  * Middleware d'authentification pour vérifier les tokens JWT
- * Ajoute les informations de l'utilisateur à req.user si l'authentification réussit
+ * Vérifie d'abord les cookies HttpOnly, puis le header Authorization par sécurité
  */
 export const authenticateToken = async (
   req: AuthRequest,
@@ -14,9 +14,13 @@ export const authenticateToken = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    // Extraire le token du header Authorization
-    const authHeader = req.headers.authorization;
-    const token = extractTokenFromHeader(authHeader);
+    // 1. On cherche d'abord dans le cookie HttpOnly (req.cookies.token)
+    // 2. Si absent, on cherche dans le header Authorization par sécurité
+    let token = req.cookies?.token;
+
+    if (!token && req.headers.authorization) {
+      token = extractTokenFromHeader(req.headers.authorization);
+    }
 
     if (!token) {
       sendAuthError(res, "Token d'authentification manquant");
@@ -61,8 +65,6 @@ export const authenticateToken = async (
 
 /**
  * Middleware optionnel d'authentification
- * Ne bloque pas la requête si l'utilisateur n'est pas authentifié
- * Ajoute req.user si l'authentification réussit
  */
 export const optionalAuth = async (
   req: AuthRequest,
@@ -70,8 +72,10 @@ export const optionalAuth = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const authHeader = req.headers.authorization;
-    const token = extractTokenFromHeader(authHeader);
+    let token = req.cookies?.token;
+    if (!token && req.headers.authorization) {
+      token = extractTokenFromHeader(req.headers.authorization);
+    }
 
     if (!token) {
       next();
@@ -98,7 +102,6 @@ export const optionalAuth = async (
 
     next();
   } catch (error) {
-    // En cas d'erreur, on continue sans authentification
     console.warn("Erreur d'authentification optionnelle:", error);
     next();
   }
